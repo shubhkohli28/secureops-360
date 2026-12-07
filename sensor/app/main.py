@@ -1,80 +1,104 @@
 from datetime import datetime, timezone
+import hmac
 import logging
+import os
+from threading import Lock
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
 
-from app.schemas import CaptureRequest, CaptureResponse
-from app.services.packet_capture import (
-    capture_network_packets,
-    list_network_interfaces,
-)
+from app.schemas import CaptureRequest, CaptureResponse, PcapAnalysis
+from app.services.pcap import MAX_UPLOAD_BYTES, PcapLimitError, analyze_pcap
 
-
-# This logger records sensor failures without exposing internal errors to users.
 logger = logging.getLogger(__name__)
+live_capture = Lock()
+pcap_analysis = Lock()
 
-
-# This object configures the SecureOps 360 sensor API.
 app = FastAPI(
     title="SecureOps 360 Sensor",
     description="Network capture and security analysis service",
     version="1.0.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 
-# This model defines the health-check response.
-class HealthResponse(BaseModel):
-    service: str
-    status: str
-    timestamp: str
+def authenticate(request: Request) -> None:
+    token = os.getenv("SENSOR_TOKEN")
+    if not token:
+        raise HTTPException(status_code=503, detail="Sensor authentication is not configured.")
+    supplied = request.headers.get("authorization", "")
+    if not hmac.compare_digest(supplied.encode(), f"Bearer {token}".encode()):
+        raise HTTPException(status_code=401, detail="Sensor authentication required.")
 
 
-# This endpoint reports whether the Python sensor is running.
-@app.get("/health", response_model=HealthResponse)
-def health_check() -> HealthResponse:
-    return HealthResponse(
-        service="secureops-sensor",
-        status="healthy",
-        timestamp=datetime.now(timezone.utc).isoformat(),
-    )
+def approved_interfaces() -> list[str]:
+    from app.services.packet_capture import list_network_interfaces
+
+    configured = {interface.strip() for interface in os.getenv("SENSOR_CAPTURE_INTERFACES", "eth0").split(",")}
+    return [interface for interface in list_network_interfaces() if interface in configured]
 
 
-# This endpoint lists the network interfaces available to Scapy.
-@app.get("/interfaces", response_model=list[str])
+@app.get("/health")
+def health_check():
+    return {
+        "service": "secureops-sensor",
+        "status": "healthy",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/interfaces", response_model=list[str], dependencies=[Depends(authenticate)])
 def get_interfaces() -> list[str]:
-    return list_network_interfaces()
-
-
-# This endpoint performs a time-limited live network capture.
-@app.post("/capture", response_model=CaptureResponse)
-async def create_capture(
-    request: CaptureRequest,
-) -> CaptureResponse:
     try:
-  # Run blocking Scapy capture work in a worker thread.
-        return await run_in_threadpool(
-            capture_network_packets,
-            request,
-        )
-
-    except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error),
-        ) from error
-
+        return approved_interfaces()
     except PermissionError as error:
-        raise HTTPException(
-            status_code=403,
-            detail="The sensor does not have packet-capture permission.",
-        ) from error
+        raise HTTPException(status_code=503, detail="Live capture is unavailable on this host.") from error
 
+
+def run_capture(request: CaptureRequest) -> CaptureResponse:
+    from app.services.packet_capture import capture_network_packets
+
+    if not live_capture.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="Another live capture is in progress.")
+    try:
+        return capture_network_packets(request)
+    finally:
+        live_capture.release()
+
+
+@app.post("/capture", response_model=CaptureResponse, dependencies=[Depends(authenticate)])
+async def create_capture(request: CaptureRequest) -> CaptureResponse:
+    try:
+        if request.interface not in approved_interfaces():
+            raise HTTPException(status_code=400, detail="The interface is not enabled for capture.")
+        return await run_in_threadpool(run_capture, request)
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail="The sensor lacks packet-capture permission.") from error
     except Exception as error:
         logger.exception("Live packet capture failed")
+        raise HTTPException(status_code=500, detail="Packet capture failed.") from error
 
-        raise HTTPException(
-            status_code=500,
-            detail="Packet capture failed. Check the interface and sensor permissions.",
-        ) from error
+
+@app.post("/pcap", response_model=PcapAnalysis, dependencies=[Depends(authenticate)])
+async def upload_pcap(request: Request) -> PcapAnalysis:
+    if not pcap_analysis.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="Another capture upload is being analyzed.")
+    try:
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Capture files must be 8 MiB or smaller.")
+            data.extend(chunk)
+        return await run_in_threadpool(analyze_pcap, bytes(data))
+    except PcapLimitError as error:
+        raise HTTPException(status_code=413, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    finally:
+        pcap_analysis.release()

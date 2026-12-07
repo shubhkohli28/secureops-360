@@ -125,8 +125,8 @@ export default function AlertSeverityChart() {
       </p>
 
       {/* The fixed-height wrapper gives ResponsiveContainer space to draw the chart. */}
-      <div className="mt-6 h-80 w-full">
-        <ResponsiveContainer width="100%" height="100%">
+      <div className="mt-6 h-80 w-full min-w-0 overflow-hidden">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <BarChart data={chartData}>
             <CartesianGrid strokeDasharray="3 3" />
 

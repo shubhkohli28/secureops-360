@@ -1,9 +1,12 @@
+import { authorize } from "@/lib/access";
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 // This GET function calculates chart statistics from the last 30 days of alerts.
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = authorize(request);
+  if (denied) return denied;
   try {
     // Calculate the date exactly 30 days ago.
     const thirtyDaysAgo = new Date();

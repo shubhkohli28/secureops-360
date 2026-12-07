@@ -1,68 +1,37 @@
-import sys
+"""Analyze a capture locally using the same rules as the dashboard."""
+import argparse
 import json
-from collections import Counter, defaultdict
-from scapy.all import rdpcap, IP, TCP, UDP, ICMP
+from pathlib import Path
+import sys
 
-def analyze_pcap(file_path):
-    """Summarize a PCAP capture and flag sources contacting many destination ports."""
-    packets = rdpcap(file_path)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sensor"))
 
-    source_ips = set()
-    destination_ips = set()
-    protocols = Counter()
-    ports_by_source = defaultdict(set)
+from app.services.pcap import MAX_UPLOAD_BYTES, analyze_pcap
 
-    total_packets = len(packets)
 
-    # Track unique IP endpoints and protocols, grouping destination ports by source IP.
-    for packet in packets:
-        if IP in packet:
-            src_ip = packet[IP].src
-            dst_ip = packet[IP].dst
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capture", type=Path)
+    args = parser.parse_args()
 
-            source_ips.add(src_ip)
-            destination_ips.add(dst_ip)
+    try:
+        with args.capture.open("rb") as capture:
+            content = capture.read(MAX_UPLOAD_BYTES + 1)
+        if len(content) > MAX_UPLOAD_BYTES:
+            parser.error("Capture files must be 8 MiB or smaller.")
+        result = analyze_pcap(content)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
 
-            if TCP in packet:
-                protocols["TCP"] += 1
-                ports_by_source[src_ip].add(packet[TCP].dport)
+    print(json.dumps({
+        "totalPackets": result.captured_count,
+        "uniqueSourceIps": result.unique_source_ips,
+        "uniqueDestinationIps": result.unique_destination_ips,
+        "topProtocol": result.top_protocol,
+        "suspicious": bool(result.findings),
+        "reason": ", ".join(finding.detection_type for finding in result.findings) or "No configured rule matched.",
+    }))
 
-            elif UDP in packet:
-                protocols["UDP"] += 1
-                ports_by_source[src_ip].add(packet[UDP].dport)
-
-            elif ICMP in packet:
-                protocols["ICMP"] += 1
-
-            else:
-                protocols["Other"] += 1
-
-    # Report the most frequently observed protocol, or Unknown when none were recognized.
-    top_protocol = protocols.most_common(1)[0][0] if protocols else "Unknown"
-
-    suspicious = False
-    reason = "No suspicious packet behavior detected."
-
-    # A source contacting at least 10 distinct destination ports may indicate a port scan.
-    for src_ip, ports in ports_by_source.items():
-
-        if len(ports) >= 10:
-            suspicious = True
-            reason = f"Possible port scan detected from {src_ip}. It contacted {len(ports)} different ports."
-            break
-
-    result = {
-        "totalPackets": total_packets,
-        "uniqueSourceIps": len(source_ips),
-        "uniqueDestinationIps": len(destination_ips),
-        "topProtocol": top_protocol,
-        "suspicious": suspicious,
-        "reason": reason
-    }
-
-    return result
 
 if __name__ == "__main__":
-    file_path = sys.argv[1]
-    result = analyze_pcap(file_path)
-    print(json.dumps(result))
+    main()

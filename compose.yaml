@@ -1,0 +1,82 @@
+name: secureops-360
+
+x-database-url: &database-url postgresql://secureops:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/secureops
+x-web-image: &web-image
+  image: secureops-web:local
+  build: .
+  environment:
+    DATABASE_URL: *database-url
+
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: secureops
+      POSTGRES_USER: secureops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U secureops -d secureops"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [backend]
+
+  migrate:
+    <<: *web-image
+    command: ["npm", "run", "db:deploy"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [backend]
+
+  sensor:
+    build: ./sensor
+    environment:
+      SENSOR_TOKEN: ${SENSOR_TOKEN:?Set SENSOR_TOKEN in .env}
+      SENSOR_CAPTURE_INTERFACES: ${SENSOR_CAPTURE_INTERFACES:-eth0}
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+    networks: [backend]
+
+  web:
+    <<: *web-image
+    environment:
+      DATABASE_URL: *database-url
+      SENSOR_URL: http://sensor:8000
+      SENSOR_TOKEN: ${SENSOR_TOKEN:?Set SENSOR_TOKEN in .env}
+      APP_USERNAME: ${APP_USERNAME:-analyst}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      sensor:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+    networks: [edge, backend]
+
+networks:
+  edge:
+  backend:
+    internal: true
+
+volumes:
+  postgres-data:

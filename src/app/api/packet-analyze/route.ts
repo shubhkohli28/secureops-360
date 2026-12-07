@@ -1,97 +1,77 @@
-import { NextResponse } from "next/server";
+import { authorize } from "@/lib/access";
+import { callSensor, captureData, MAX_UPLOAD_BYTES, networkError } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
-import { mkdir, unlink, writeFile } from "fs/promises";
-import path from "path";
-import { execFile } from "child_process";
-import { promisify } from "util";
+import type { PcapAnalysis } from "@/types/network";
 
-// Converts execFile callback style into async/await style.
-const execFileAsync = promisify(execFile);
-
-// Forces this API route to run in Node.js because file system and Python execution need Node runtime.
-export const runtime = "nodejs";
-
-// Handles uploaded pcap files and sends them to the Python packet analyzer.
 export async function POST(request: Request) {
-  const formData = await request.formData();
-
-  // Reads the uploaded file from the form data.
-  const file = formData.get("file");
-
-  // Validates that a file was actually uploaded.
-  if (!(file instanceof File)) {
-    return NextResponse.json(
-      { error: "No packet file uploaded." },
-      { status: 400 }
-    );
+  const denied = authorize(request);
+  if (denied) return denied;
+  const contentType = request.headers.get("content-type") ?? "";
+  const multipart = contentType.startsWith("multipart/form-data;");
+  let fileName = new URL(request.url).searchParams.get("name") ?? "";
+  if (!request.body) {
+    return Response.json({ error: "Select a .pcap or .pcapng file." }, { status: 400 });
   }
 
-  // Converts uploaded file data into a Node.js buffer.
-  const bytes = await file.arrayBuffer();
-  const buffer = Buffer.from(bytes);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_UPLOAD_BYTES + (multipart ? 16_384 : 0)) {
+        await reader.cancel();
+        return Response.json({ error: "Capture files must be 8 MiB or smaller." }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return Response.json({ error: "The capture upload was interrupted." }, { status: 400 });
+  } finally {
+    reader.releaseLock();
+  }
 
-  // Creates a temporary upload directory inside the project.
-  const uploadDir = path.join(process.cwd(), "tmp", "uploads");
-  await mkdir(uploadDir, { recursive: true });
-
-  // Cleans the original file name so it is safer to store temporarily.
-  const safeFileName = `${Date.now()}-${file.name.replace(
-    /[^a-zA-Z0-9._-]/g,
-    "_"
-  )}`;
-
-  // Creates the full temporary file path.
-  const filePath = path.join(uploadDir, safeFileName);
-
-  // Saves the uploaded pcap file temporarily.
-  await writeFile(filePath, buffer);
+  let payload = new Uint8Array(Buffer.concat(chunks, size));
+  if (multipart) {
+    const form = await new Response(payload, { headers: { "Content-Type": contentType } }).formData().catch(() => null);
+    const file = form?.get("file");
+    if (!(file instanceof File)) return Response.json({ error: "Select a capture file." }, { status: 400 });
+    fileName = file.name;
+    if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: "Capture files must be 8 MiB or smaller." }, { status: 413 });
+    payload = new Uint8Array(await file.arrayBuffer());
+  }
+  if (fileName.length > 255 || !/\.(pcap|pcapng)$/i.test(fileName)) {
+    return Response.json({ error: "Select a .pcap or .pcapng file." }, { status: 400 });
+  }
 
   try {
-    // Points to our Python packet analyzer script.
-    const scriptPath = path.join(process.cwd(), "scripts", "analyze_pcap.py");
+    const result = await callSensor<PcapAnalysis>("/pcap", {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: payload,
+    }, 30_000);
 
-    // Runs the Python script and passes the uploaded pcap file path to it.
-    const { stdout } = await execFileAsync("python", [scriptPath, filePath]);
-
-    // Converts Python JSON output into a JavaScript object.
-    const analysis = JSON.parse(stdout);
-
-    // Saves the packet scan result into PostgreSQL.
-    const packetScan = await prisma.packetScan.create({
-      data: {
-        fileName: file.name,
-        totalPackets: analysis.totalPackets,
-        uniqueSourceIps: analysis.uniqueSourceIps,
-        uniqueDestinationIps: analysis.uniqueDestinationIps,
-        topProtocol: analysis.topProtocol,
-        suspicious: analysis.suspicious,
-        reason: analysis.reason,
-      },
-    });
-
-    let alert = null;
-
-    // Creates a security alert if packet behavior looks suspicious.
-    if (analysis.suspicious) {
-      alert = await prisma.alert.create({
+    const [capture, packetScan] = await prisma.$transaction([
+      prisma.networkCapture.create({
+        data: captureData(result, "pcap", fileName),
+        include: { alerts: true },
+      }),
+      prisma.packetScan.create({
         data: {
-          type: "Suspicious Network Activity",
-          source: "Packet Analyzer",
-          severity: "High",
-          status: "Open",
-          ip: "127.0.0.1",
-          message: analysis.reason,
+          fileName,
+          totalPackets: result.captured_count,
+          uniqueSourceIps: result.unique_source_ips,
+          uniqueDestinationIps: result.unique_destination_ips,
+          topProtocol: result.top_protocol,
+          suspicious: result.findings.length > 0,
+          reason: result.findings.length ? result.findings.map((finding) => finding.detection_type).join(", ") : "No configured rule matched.",
         },
-      });
-    }
-
-    // Sends scan result and alert back to frontend.
-    return NextResponse.json({
-      packetScan,
-      alert,
-    });
-  } finally {
-    // Deletes the temporary uploaded file after analysis is complete.
-    await unlink(filePath).catch(() => {});
+      }),
+    ]);
+    return Response.json({ packetScan, captureId: capture.id, alert: capture.alerts[0] ?? null, alerts: capture.alerts });
+  } catch (error) {
+    return networkError(error);
   }
 }

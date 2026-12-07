@@ -1,3 +1,5 @@
+import { invalidInput, isText, readJsonObject } from "@/lib/request-body";
+import { authorize } from "@/lib/access";
 
 // This is a Next.js API route that analyzes uploaded file names for potential security risks. It checks for dangerous file extensions and double extension patterns, and records the analysis results in a database using Prisma. If a high-risk file is detected, an alert is also created in the database.
 import { NextResponse } from "next/server";
@@ -46,10 +48,17 @@ function analyzeFileName(fileName: string) {
 
 // The POST function handles the analysis of uploaded file names. It checks for dangerous file extensions and double extension patterns, records the analysis results in a database using Prisma, and creates an alert if a high-risk file is detected.
 export async function POST(request: Request) {
-  const body = await request.json();
-
-  const fileName = body.fileName || "";
-  const fileSize = body.fileSize || null;
+  const denied = authorize(request);
+  if (denied) return denied;
+  const body = await readJsonObject(request);
+  if (!body || !isText(body.fileName, 255)) {
+    return invalidInput("Enter a filename up to 255 characters.");
+  }
+  const { fileName, fileSize } = body;
+  if (fileSize !== undefined && fileSize !== null &&
+      (typeof fileSize !== "number" || !Number.isInteger(fileSize) || fileSize < 0 || fileSize > 2_147_483_647)) {
+    return invalidInput("File size must be a non-negative whole number within the supported range.");
+  }
 
   const analysis = analyzeFileName(fileName);
 
@@ -62,7 +71,7 @@ export async function POST(request: Request) {
     data: {
       fileName,
       fileType,
-      fileSize,
+      fileSize: typeof fileSize === "number" ? fileSize : null,
       risk: analysis.risk,
       reason: analysis.reason,
     },

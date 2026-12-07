@@ -35,3 +35,12 @@ class CaptureResponse(BaseModel):
     captured_count: int
     packets: list[PacketMetadata]
     findings: list[DetectionFinding]
+
+
+class PcapAnalysis(BaseModel):
+    captured_count: int
+    packets: list[PacketMetadata]
+    findings: list[DetectionFinding]
+    unique_source_ips: int
+    unique_destination_ips: int
+    top_protocol: str | None

@@ -1,3 +1,5 @@
+import { invalidInput, isText, readJsonObject } from "@/lib/request-body";
+import { authorize } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -52,11 +54,15 @@ function analyzeDbQuery(query: string) {
 
 // Receives a query from frontend, analyzes it, stores it, and creates alert if needed.
 export async function POST(request: Request) {
-  const body = await request.json();
-
-  // Reads query and username from frontend request.
-  const query = body.query || "";
-  const username = body.username || "demo_user";
+  const denied = authorize(request);
+  if (denied) return denied;
+  const body = await readJsonObject(request);
+  if (!body || !isText(body.query, 8_000) ||
+      (body.username !== undefined && !isText(body.username, 128))) {
+    return invalidInput("Enter SQL text up to 8,000 characters and an optional username up to 128 characters.");
+  }
+  const { query } = body;
+  const username = typeof body.username === "string" ? body.username : "demo_user";
 
   // Runs rule-based query risk analysis.
   const analysis = analyzeDbQuery(query);

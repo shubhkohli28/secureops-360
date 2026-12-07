@@ -46,3 +46,7 @@ next-env.d.ts
 sensor/.venv/
 sensor/**/__pycache__/
 sensor/**/*.pyc
+
+!/.env.example
+/tmp/
+/python-deps/

@@ -1,3 +1,5 @@
+import { invalidInput, isText, readJsonObject } from "@/lib/request-body";
+import { authorize } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -72,11 +74,13 @@ function analyzeEmail(sender: string, subject: string, body: string) {
 
 // This is the post function which brings information and stores in database and check for alerts
   export async function POST(request: Request) {
-  const body = await request.json();
-
-  const sender = body.sender || "";
-  const subject = body.subject || "";
-  const emailBody = body.body || "";
+  const denied = authorize(request);
+  if (denied) return denied;
+  const body = await readJsonObject(request);
+  if (!body || !isText(body.sender, 320) || !isText(body.subject, 998) || !isText(body.body, 20_000)) {
+    return invalidInput("Provide a sender, subject, and email body within the supported length limits.");
+  }
+  const { sender, subject, body: emailBody } = body;
 
   const analysis = analyzeEmail(sender, subject, emailBody);
 

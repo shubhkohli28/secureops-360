@@ -1,3 +1,5 @@
+import { invalidInput, isText, readJsonObject } from "@/lib/request-body";
+import { authorize } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { detectThreats } from "@/lib/detection";
 import { prisma } from "@/lib/prisma";
@@ -6,10 +8,14 @@ import { prisma } from "@/lib/prisma";
  * Classifies submitted sample text and creates or reuses an alert for detected threats.
  */
 export async function POST(request: Request) {
+  const denied = authorize(request);
+  if (denied) return denied;
   // Read the text submitted by the dashboard's Attack Lab.
-  const body = await request.json();
-
-  const input = body.input || "";
+  const body = await readJsonObject(request);
+  if (!body || !isText(body.input, 8_000)) {
+    return invalidInput("Enter sample text up to 8,000 characters.");
+  }
+  const { input } = body;
 
   // Run the shared threat-detection rules against the submitted text.
   const result = detectThreats(input);
