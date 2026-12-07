@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+import { invalidInput, isText, readJsonObject } from "@/lib/request-body";
 import { authorize } from "@/lib/access";
 // This is a Next.js API route that simulates a login attempt and logs the event in a database using Prisma. It checks the provided email and password against hardcoded valid credentials. If the login attempt is unsuccessful, it counts the number of failed attempts from the same IP address within the last 10 minutes. If there are 5 or more failed attempts, it creates an alert for a potential brute force attack.
 import { NextResponse } from "next/server";
@@ -6,12 +8,14 @@ import { prisma } from "@/lib/prisma";
 export async function POST(request: Request) {
   const denied = authorize(request);
   if (denied) return denied;
-  const body = await request.json();
+  const body = await readJsonObject(request);
+  if (!body || !isText(body.email, 320) || !isText(body.password, 256) ||
+      (body.ip !== undefined && (typeof body.ip !== "string" || (body.ip !== "" && !isIP(body.ip))))) {
+    return invalidInput("Enter a demo email, a password, and an optional valid IP address.");
+  }
+  const { email, password } = body;
+  const ip = typeof body.ip === "string" && body.ip ? body.ip : "127.0.0.1";
 
-  const email = body.email || "";
-  const password = body.password || "";
-  const ip = body.ip || "127.0.0.1";
- 
   const isSuccessfulLogin =
     email === "admin@secureops.com" && password === "Admin@123";
 // Log the login event in the database using Prisma. The event includes the email, IP address, success status, and reason for the login attempt.

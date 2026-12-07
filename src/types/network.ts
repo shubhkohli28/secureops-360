@@ -54,3 +54,24 @@ export type Investigation = {
     packets: PacketMetadata[];
   } | null;
 };
+
+export type CaptureSummary = {
+  id: number;
+  label: string;
+  kind: string;
+  packetCount: number;
+  createdAt: string;
+  findingCount: number;
+};
+
+export type CapturePage = {
+  captures: CaptureSummary[];
+  nextBefore: number | null;
+};
+
+export type CaptureDetail = Omit<CaptureSummary, "findingCount"> & {
+  startedAt: string | null;
+  completedAt: string | null;
+  packets: PacketMetadata[];
+  alerts: { id: number; type: string; severity: string; ip: string; status: string }[];
+};

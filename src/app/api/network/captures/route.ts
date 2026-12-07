@@ -6,11 +6,36 @@ import type { LiveCapture } from "@/types/network";
 export async function GET(request: Request) {
   const denied = authorize(request);
   if (denied) return denied;
-  try {
-    return Response.json({ interfaces: await callSensor<string[]>("/interfaces") });
-  } catch (error) {
-    return networkError(error);
+  const params = new URL(request.url).searchParams;
+  // Preserve the original interface-discovery endpoint for existing clients.
+  if (params.get("view") !== "history") {
+    try {
+      return Response.json({ interfaces: await callSensor<string[]>("/interfaces") });
+    } catch (error) {
+      return networkError(error);
+    }
   }
+
+  const rawBefore = params.get("before");
+  const before = rawBefore === null ? undefined : Number(rawBefore);
+  if (before !== undefined && (!Number.isInteger(before) || before < 1 || before > 2_147_483_647)) {
+    return Response.json({ error: "Invalid capture cursor." }, { status: 400 });
+  }
+
+  const pageSize = 20;
+  const rows = await prisma.networkCapture.findMany({
+    where: before === undefined ? undefined : { id: { lt: before } },
+    orderBy: { id: "desc" },
+    take: pageSize + 1,
+    select: {
+      id: true, label: true, kind: true, packetCount: true, createdAt: true,
+      _count: { select: { alerts: true } },
+    },
+  });
+  const captures = rows.slice(0, pageSize).map(({ _count, ...capture }) => ({
+    ...capture, findingCount: _count.alerts,
+  }));
+  return Response.json({ captures, nextBefore: rows.length > pageSize ? captures.at(-1)?.id : null });
 }
 
 export async function POST(request: Request) {

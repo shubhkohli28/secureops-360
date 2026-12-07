@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { PacketTimeline } from "@/components/PacketTimeline";
 import type { Investigation } from "@/types/network";
 import type { Alert } from "@/types/security";
 
@@ -63,7 +64,7 @@ export function AlertInvestigation({ alertId, onClose, onSave }: Props) {
     .sort((left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp)) ?? [];
 
   return (
-    <section id="investigation" aria-labelledby="investigation-title" className="mt-8 rounded-lg border border-blue-200 bg-white p-6 shadow">
+    <section id="investigation" aria-labelledby="investigation-title" className="mt-8 min-w-0 rounded-lg border border-blue-200 bg-white p-4 shadow sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 id="investigation-title" className="text-xl font-bold text-slate-900">Alert #{alertId}{detail && ` · ${detail.type}`}</h2>
@@ -89,25 +90,7 @@ export function AlertInvestigation({ alertId, onClose, onSave }: Props) {
             <div className="mt-5">
               <h3 className="font-semibold text-slate-900">Host packet timeline</h3>
               <p className="text-sm text-slate-600">{capture.kind === "live" ? "Interface" : "File"}: {capture.label} · {relatedPackets.length} related packet records · {capture.packetCount} packets in capture</p>
-              <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-slate-200">
-                <table className="w-full whitespace-nowrap text-left text-xs text-slate-700">
-                  <thead className="sticky top-0 bg-slate-100">
-                    <tr>{["Time (UTC)", "Source", "Destination", "Protocol", "Flags", "Bytes"].map((label) => <th key={label} className="px-3 py-2">{label}</th>)}</tr>
-                  </thead>
-                  <tbody>
-                    {relatedPackets.map((packet, index) => (
-                      <tr key={index} className="border-t border-slate-100 font-mono">
-                        <td className="px-3 py-1.5">{packet.timestamp}</td>
-                        <td className="px-3 py-1.5">{packet.source_ip}{packet.source_port !== null && ` · ${packet.source_port}`}</td>
-                        <td className="px-3 py-1.5">{packet.destination_ip}{packet.destination_port !== null && ` · ${packet.destination_port}`}</td>
-                        <td className="px-3 py-1.5">{packet.protocol}</td>
-                        <td className="px-3 py-1.5">{packet.tcp_flags ?? "—"}</td>
-                        <td className="px-3 py-1.5">{packet.packet_length}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PacketTimeline packets={relatedPackets} />
             </div>
           ) : <p className="mt-3 text-sm text-slate-600">This alert has no linked network capture.</p>}
           <form onSubmit={save} className="mt-5 grid gap-3 text-sm text-slate-900">

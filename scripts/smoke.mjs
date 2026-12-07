@@ -25,11 +25,60 @@ assert.equal((await request("/api/network/captures", {
   headers: { Origin: "https://unrelated.example" },
 })).status, 403);
 
+for (const [path, body] of [
+  ["/api/file-analyze", { fileName: 42 }],
+  ["/api/file-analyze", { fileName: "report.pdf", fileSize: -1 }],
+  ["/api/email-analyze", { sender: "analyst@example.test", subject: "Report", body: [] }],
+  ["/api/db-query-analyze", { query: false }],
+  ["/api/login-simulate", { email: "analyst@example.test", password: "fixture", ip: "invalid" }],
+  ["/api/detect", { input: 99 }],
+]) {
+  const invalid = await read(await request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }), 400);
+  assert.equal(typeof invalid.error, "string");
+}
+await read(await request("/api/file-analyze", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: "{",
+}), 400);
+assert.equal((await read(await request("/api/file-analyze", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ fileName: "report.pdf", fileSize: 0 }),
+}), 200)).fileScan.fileSize, 0);
+
 const fixture = new URL("../sample_port_scan.pcap", import.meta.url);
+const fixtureBytes = await readFile(fixture);
+const firstRecordEnd = 40 + fixtureBytes.readUInt32LE(32);
+const benignUpload = await read(await request("/api/packet-analyze?name=one-packet.pcap", {
+  method: "POST",
+  headers: { "Content-Type": "application/octet-stream" },
+  body: fixtureBytes.subarray(0, firstRecordEnd),
+}), 200);
+assert.equal(benignUpload.packetScan.totalPackets, 1);
+assert.equal(benignUpload.alerts.length, 0);
+
+const benignCapture = await read(await request(`/api/network/captures/${benignUpload.captureId}`), 200);
+assert.equal(benignCapture.capture.packets.length, 1);
+assert.equal(benignCapture.capture.alerts.length, 0);
+await read(await request("/api/network/captures?view=history&before=invalid"), 400);
+await read(await request("/api/network/captures/invalid"), 400);
+await read(await request("/api/network/captures/2147483647"), 404);
+
+const history = await read(await request("/api/network/captures?view=history"), 200);
+const summary = history.captures.find((capture) => capture.id === benignUpload.captureId);
+assert(summary);
+assert.equal(summary.findingCount, 0);
+assert(!("packets" in summary));
+
 const upload = await read(await request("/api/packet-analyze?name=sample_port_scan.pcap", {
   method: "POST",
   headers: { "Content-Type": "application/octet-stream" },
-  body: await readFile(fixture),
+  body: fixtureBytes,
 }), 200);
 assert.equal(upload.packetScan.totalPackets, 15);
 const alert = upload.alerts.find((item) => item.type === "Possible Port Scan");
@@ -68,7 +117,10 @@ if (process.env.SMOKE_LIVE === "1") {
   }), 201);
   assert(result.capture.id > 0);
   assert(result.capture.packetCount >= 0);
+  const saved = await read(await request(`/api/network/captures/${result.capture.id}`), 200);
+  assert.equal(saved.capture.kind, "live");
+  assert.equal(saved.capture.packetCount, result.capture.packetCount);
   console.log("Live sensor discovered an approved interface and persisted a bounded capture.");
 }
 
-console.log("Smoke test passed: access controls, PCAP ingestion, evidence, and persisted analyst verdict.");
+console.log("Smoke test passed: authorization, input validation, capture history, evidence, and persisted analyst verdict.");

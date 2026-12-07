@@ -6,6 +6,7 @@ SecureOps 360 is a small SOC investigation lab. A FastAPI sensor analyzes upload
 
 - Upload PCAP or PCAPNG, or start a time-limited live capture on an approved sensor interface.
 - Review rule-based findings for rapid port fan-out, high SYN counts, sensitive service access, and high packet counts.
+- Reopen live captures and uploads in **Capture History**, including those with zero findings.
 - Open a finding to inspect the source, rule evidence, and a timestamped host packet timeline. Save a status, verdict, and notes.
 - Explore the earlier login simulation and file, email, and SQL text triage tools from the same dashboard.
 
@@ -40,7 +41,8 @@ The default sensor is allowlisted to `eth0` inside its own container. It observe
 
 1. Under **Packet Analyzer**, upload [sample_port_scan.pcap](sample_port_scan.pcap), a synthetic fixture. The demo opens a generated alert automatically.
 2. Review the source IP, destination, observed ports, and timestamps. Mark the matching port-scan alert **Resolved**, choose **True positive**, and add a note explaining the fixture. Reload and open the alert again to see the stored verdict.
-3. Under **Live network capture**, load the sensor interfaces and start a short capture. A quiet interface can legitimately save a capture with zero findings.
+3. Open **Capture History** to view a saved capture and its findings or confirm that no findings were recorded.
+4. Under **Live network capture**, load the sensor interfaces and start a short capture. A quiet interface can legitimately save a capture with zero findings.
 
 See the [investigation write-up](docs/port-scan-investigation.md) for the detector comparison and the evidence from the fixture.
 

@@ -6,6 +6,7 @@ import { StatCard } from "@/components/StatCard";
 import type { Alert, LoginStats, PacketStats } from "@/types/security";
 import AlertSeverityChart from "@/components/AlertSeverityChart";
 import { AlertInvestigation } from "@/components/AlertInvestigation";
+import { CaptureHistory } from "@/components/CaptureHistory";
 import { NetworkCapturePanel } from "@/components/NetworkCapturePanel";
 
 async function readDashboardData<T>(url: string): Promise<T> {
@@ -268,14 +269,6 @@ const riskLevel =
 /** Analyzes the current sample and adds any returned threat alert to the dashboard. */
 async function analyzeInput(value: string) {
   
-  // Send non-empty text to the detection API and display its classification.
-  const response = await fetch("/api/detect", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ input: value }),
-  });
   // Reset the result without making a request when the input contains only whitespace.
   if (value.trim() === "") {
     setResult({
@@ -285,8 +278,20 @@ async function analyzeInput(value: string) {
     });
     return;
   }
+  // Send non-empty text to the detection API and display its classification.
+  const response = await fetch("/api/detect", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ input: value }),
+  });
   const data = await response.json();
 
+  if (!response.ok) {
+    setResult({ type: "Unavailable", severity: "None", message: data.error ?? "Text analysis failed." });
+    return;
+  }
   const detection = data.result;
   const savedAlert = data.alert;
 
@@ -377,6 +382,10 @@ async function handleLoginSimulation() {
   });
   // Parse the response and update the login message and alert list accordingly.
   const data = await response.json();
+  if (!response.ok) {
+    setLoginMessage(data.error ?? "Login simulation failed.");
+    return;
+  }
   // Update the login event statistics in local state based on the response from the server.
   setLoginStats((prev) => ({
   ...prev,
@@ -390,11 +399,11 @@ async function handleLoginSimulation() {
   }));
   // Update the login message based on the response from the server.
   if(data.success){
-    setLoginMessage("Login simulation successful. Alert generated.");
+    setLoginMessage("Simulated login succeeded.");
   }
   // If the response indicates that a brute force alert was created or already exists, update the login message and add the alert to the list if it's not already present.
   else if(data.alert){
-    setLoginMessage("Brute force alert created or already exsists.");
+    setLoginMessage("The simulated login matched a brute-force alert.");
 
     setAlerts((prevAlerts) => {
       const alreadyAdded = prevAlerts.some(
@@ -432,7 +441,8 @@ async function handleFileAnalyze() {
   });
   // If the response is not OK, set an error message and return early.
   if(!response.ok){
-    setFileMessage('File analyzer failed. Status: ${response.status}');
+    const error = await response.json().catch(() => null);
+    setFileMessage(error?.error ?? "File analysis failed.");
     return;
   }
   // Parse the response and update the file message and alert list accordingly.
@@ -477,7 +487,8 @@ async function handleEmailAnalyze() {
   });
 
   if (!response.ok) {
-    setEmailMessage(`Email analyzer failed. Status: ${response.status}`);
+    const error = await response.json().catch(() => null);
+    setEmailMessage(error?.error ?? "Email analysis failed.");
     return;
   }
 
@@ -546,7 +557,8 @@ async function handleDbQueryAnalyze() {
 
   // Shows a readable error if backend analysis fails.
   if (!response.ok) {
-    setDbQueryMessage(`Database query analyzer failed. Status: ${response.status}`);
+    const error = await response.json().catch(() => null);
+    setDbQueryMessage(error?.error ?? "SQL text analysis failed.");
     return;
   }
 
@@ -583,8 +595,8 @@ async function handleDbQueryAnalyze() {
   }
 // Renders the dashboard's summary cards, alert list, and Attack Lab input form.
   return (
-    <main className="min-h-screen bg-slate-100 p-8">
-      <section className="mx-auto max-w-6xl">
+    <main className="min-h-screen bg-slate-100 p-4 sm:p-8">
+      <section className="mx-auto min-w-0 max-w-6xl">
         {/* Product heading and brief description of the dashboard's monitoring scope. */}
         <h1 className="text-4xl font-bold text-slate-900">
           SecureOps 360
@@ -625,18 +637,20 @@ async function handleDbQueryAnalyze() {
           if (capture.alerts.length) openInvestigation(capture.alerts[0].id);
           void refreshDashboard();
         }} />
+        <CaptureHistory revision={chartVersion} onInvestigate={openInvestigation} />
         {investigationId !== null && (
           <AlertInvestigation key={investigationId} alertId={investigationId}
             onClose={() => setInvestigationId(null)} onSave={replaceAlert} />
         )}
         {/* Alert list with severity/status filters and controls for updating each alert. */}
-        <div className="mt-8 rounded-lg bg-white p-6 shadow">
-  <div className="flex items-center justify-between gap-4">
+        <div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
+  <div className="flex flex-wrap items-center justify-between gap-4">
   <h2 className="text-xl font-bold text-slate-900">
     Recent Security Alerts
   </h2>
-  <div className= "flex gap-3">
+  <div className="flex min-w-0 flex-wrap gap-3">
   <select
+    aria-label="Filter by severity"
     value={severityFilter}
     onChange={(e) => setSeverityFilter(e.target.value)}
     className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
@@ -648,6 +662,7 @@ async function handleDbQueryAnalyze() {
     <option value="Low">Low</option>
   </select>
   <select 
+  aria-label="Filter by status"
   value ={statusFilter}
   onChange={(e) => setStatusFilter(e.target.value)}
   className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
@@ -658,6 +673,7 @@ async function handleDbQueryAnalyze() {
     <option value="Resolved">Resolved</option>
 </select>
 <select
+  aria-label="Filter by source"
   value={sourceFilter}
   onChange={(e) => setSourceFilter(e.target.value)}
   className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
@@ -756,7 +772,7 @@ async function handleDbQueryAnalyze() {
       </tbody>
     </table>
    {/* These controls allow the user to move between alert-table pages. */}
-<div className="mt-5 flex items-center justify-between">
+<div className="mt-5 flex flex-wrap items-center justify-between gap-2">
   <p className="text-sm text-slate-600">
     Page {safeCurrentPage} of {totalPages}
   </p>
@@ -791,7 +807,7 @@ async function handleDbQueryAnalyze() {
 </div> 
   </div>
 
-<div className="mt-8 rounded-lg bg-white p-6 shadow">
+<div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
   <h2 className="text-xl font-bold text-slate-900">
     Recent Activity Timeline
   </h2>
@@ -837,7 +853,7 @@ async function handleDbQueryAnalyze() {
 </div>
 
 {/* Attack Lab submits sample text for classification and displays the latest result. */}
-<div className="mt-8 rounded-lg bg-white p-6 shadow">
+<div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
   <h2 className="text-xl font-bold text-slate-900">
     Attack Lab
   </h2>
@@ -870,7 +886,7 @@ async function handleDbQueryAnalyze() {
 </div>
 
 {/* Login Attack Simulator allows users to simulate failed login attempts and trigger brute force alerts after multiple failures from the same IP address. */}
-<div className="mt-8 rounded-lg bg-white p-6 shadow">
+<div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
   <h2 className="text-xl font-bold text-slate-900">
     Login Attack Simulator
   </h2>
@@ -880,7 +896,7 @@ async function handleDbQueryAnalyze() {
     SecureOps 360 will create a brute force alert.
   </p>
 
-  <div className="mt-4 grid gap-4 md:grid-cols-3">
+  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
     <input
       value={loginEmail}
       onChange={(e) => setLoginEmail(e.target.value)}
@@ -919,7 +935,7 @@ async function handleDbQueryAnalyze() {
 </div>
 
 {/* File Analyzer allows users to check for dangerous file extensions or double-extension tricks that may indicate malicious files. */}
-<div className="mt-8 rounded-lg bg-white p-6 shadow">
+<div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
   <h2 className="text-xl font-bold text-slate-900">
     File Analyzer
   </h2>
@@ -933,7 +949,7 @@ async function handleDbQueryAnalyze() {
       value={filename}
       onChange={(e) => setFilename(e.target.value)}
       placeholder="Example: invoice.pdf.exe"
-      className="flex-1 rounded-lg border border-slate-300 p-3 text-slate-900 outline-none focus:border-blue-500"
+      className="min-w-0 max-w-full flex-1 rounded-lg border border-slate-300 p-3 text-slate-900 outline-none focus:border-blue-500"
     />
 
     <button
@@ -951,7 +967,7 @@ async function handleDbQueryAnalyze() {
   )}
 </div>
 {/* Email Phishing Analyzer submits message details and displays the risk assessment. */}
-<div className="mt-8 rounded-lg bg-white p-6 shadow">
+<div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
   <h2 className="text-xl font-bold text-slate-900">
     Email Phishing Analyzer
   </h2>
@@ -960,7 +976,7 @@ async function handleDbQueryAnalyze() {
     Paste email details to detect phishing language, fake brands, and suspicious links.
   </p>
 
-  <div className="mt-4 grid gap-3 md:grid-cols-2">
+  <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
     <input
       value={emailSender}
       onChange={(e) => setEmailSender(e.target.value)}
@@ -996,7 +1012,7 @@ async function handleDbQueryAnalyze() {
     </p>
   )}
 </div>
-<div className="mt-8 rounded-lg bg-white p-6 shadow">
+<div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
   <h2 className="text-xl font-bold text-slate-900">
     Packet Analyzer
   </h2>
@@ -1010,7 +1026,7 @@ async function handleDbQueryAnalyze() {
       type="file"
       accept=".pcap,.pcapng"
       onChange={(e) => setPacketFile(e.target.files?.[0] || null)}
-      className="flex-1 rounded-lg border border-slate-300 p-3 text-slate-900"
+      className="min-w-0 max-w-full flex-1 rounded-lg border border-slate-300 p-3 text-slate-900"
     />
 
     <button
@@ -1050,7 +1066,7 @@ async function handleDbQueryAnalyze() {
     </h2>
   </div>
 </div>
-<div className="mt-8 rounded-lg bg-white p-6 shadow">
+<div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
   <div className="flex items-center justify-between">
     <div>
       <p className="text-sm text-slate-500">Overall Risk Score</p>
@@ -1089,7 +1105,7 @@ async function handleDbQueryAnalyze() {
     />
   </div>
 </div>
-<div className="mt-8 rounded-lg bg-white p-6 shadow">
+<div className="mt-8 min-w-0 rounded-lg bg-white p-4 shadow sm:p-6">
   <h2 className="text-xl font-bold text-slate-900">
     Database Query Monitor
   </h2>
