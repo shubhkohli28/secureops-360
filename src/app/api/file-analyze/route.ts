@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/access";
 
 // This is a Next.js API route that analyzes uploaded file names for potential security risks. It checks for dangerous file extensions and double extension patterns, and records the analysis results in a database using Prisma. If a high-risk file is detected, an alert is also created in the database.
 import { NextResponse } from "next/server";
@@ -46,6 +47,8 @@ function analyzeFileName(fileName: string) {
 
 // The POST function handles the analysis of uploaded file names. It checks for dangerous file extensions and double extension patterns, records the analysis results in a database using Prisma, and creates an alert if a high-risk file is detected.
 export async function POST(request: Request) {
+  const denied = authorize(request);
+  if (denied) return denied;
   const body = await request.json();
 
   const fileName = body.fileName || "";

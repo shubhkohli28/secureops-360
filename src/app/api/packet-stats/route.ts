@@ -1,8 +1,11 @@
+import { authorize } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 // Handles GET requests for packet scan statistics.
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = authorize(request);
+  if (denied) return denied;
   // Counts all packet scans stored in the database.
   const totalPacketScans = await prisma.packetScan.count();
 

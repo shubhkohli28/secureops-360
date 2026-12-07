@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { detectThreats } from "@/lib/detection";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +7,8 @@ import { prisma } from "@/lib/prisma";
  * Classifies submitted sample text and creates or reuses an alert for detected threats.
  */
 export async function POST(request: Request) {
+  const denied = authorize(request);
+  if (denied) return denied;
   // Read the text submitted by the dashboard's Attack Lab.
   const body = await request.json();
 

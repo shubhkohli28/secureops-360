@@ -1,0 +1,51 @@
+name: Verify SecureOps 360
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://build:build@127.0.0.1:5432/build
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run db:generate
+      - run: npm run lint
+      - run: npm run build
+      - run: python -m pip install -r sensor/requirements.txt
+      - run: PYTHONPATH=sensor python -m unittest discover -s sensor/tests -v
+
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      APP_USERNAME: analyst
+      APP_PASSWORD: ci-disposable-dashboard-password
+      APP_ORIGIN: http://localhost:3000
+      POSTGRES_PASSWORD: ci-disposable-db-password
+      SENSOR_TOKEN: ci-disposable-sensor-token
+      SMOKE_LIVE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: docker compose up --build -d --wait --wait-timeout 180
+      - run: node scripts/smoke.mjs
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down

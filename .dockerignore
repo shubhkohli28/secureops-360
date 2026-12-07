@@ -1,0 +1,15 @@
+.git
+.github
+.agents
+.claude
+.windsurf
+.vscode
+.env*
+.next
+node_modules
+python-deps
+src/generated
+sensor/.venv
+**/__pycache__
+*.tsbuildinfo
+tmp

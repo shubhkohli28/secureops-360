@@ -94,6 +94,7 @@ def capture_network_packets(
         timeout=request.duration_seconds,
         count=request.packet_limit,
         store=True,
+        promisc=False,
     )
 
     completed_at = datetime.now(timezone.utc)

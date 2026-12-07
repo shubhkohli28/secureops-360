@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -72,6 +73,8 @@ function analyzeEmail(sender: string, subject: string, body: string) {
 
 // This is the post function which brings information and stores in database and check for alerts
   export async function POST(request: Request) {
+  const denied = authorize(request);
+  if (denied) return denied;
   const body = await request.json();
 
   const sender = body.sender || "";

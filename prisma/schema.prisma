@@ -23,6 +23,13 @@ model Alert {
   message   String?
   createdAt DateTime @default(now())
 
+  captureId Int?
+  capture   NetworkCapture? @relation(fields: [captureId], references: [id], onDelete: SetNull)
+  evidence  Json?
+  verdict   String?
+  notes     String?
+
+  @@index([captureId])
   @@map("alerts")
 }
 
@@ -86,4 +93,19 @@ model DbQueryLog {
   createdAt DateTime @default(now())
 
   @@map("db_query_logs")
+}
+
+
+model NetworkCapture {
+  id            Int      @id @default(autoincrement())
+  kind          String
+  label         String
+  startedAt     DateTime?
+  completedAt   DateTime?
+  packetCount   Int
+  packets       Json
+  createdAt     DateTime @default(now())
+  alerts        Alert[]
+
+  @@map("network_captures")
 }

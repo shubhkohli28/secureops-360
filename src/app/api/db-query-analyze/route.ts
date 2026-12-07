@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -52,6 +53,8 @@ function analyzeDbQuery(query: string) {
 
 // Receives a query from frontend, analyzes it, stores it, and creates alert if needed.
 export async function POST(request: Request) {
+  const denied = authorize(request);
+  if (denied) return denied;
   const body = await request.json();
 
   // Reads query and username from frontend request.

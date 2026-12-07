@@ -1,4 +1,5 @@
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
+from datetime import datetime, timedelta
 
 from app.schemas import DetectionFinding, PacketMetadata
 
@@ -15,18 +16,59 @@ SUSPICIOUS_SERVICE_PORTS = {
 
 # These thresholds control when network behaviour becomes suspicious.
 PORT_SCAN_THRESHOLD = 10
+PORT_SCAN_WINDOW = timedelta(seconds=10)
 SYN_FLOOD_THRESHOLD = 20
 TRAFFIC_SPIKE_THRESHOLD = 100
+
+
+def detect_port_scans(packets: list[PacketMetadata]) -> list[DetectionFinding]:
+    probes = defaultdict(list)
+    for packet in packets:
+        if packet.source_ip == "Unknown" or packet.destination_ip == "Unknown" or packet.destination_port is None:
+            continue
+        flags = packet.tcp_flags or ""
+        if packet.protocol == "UDP" or (packet.protocol == "TCP" and "S" in flags and "A" not in flags):
+            timestamp = datetime.fromisoformat(packet.timestamp)
+            probes[(packet.source_ip, packet.destination_ip, packet.protocol)].append((timestamp, packet.destination_port))
+
+    findings = []
+    for (source, destination, protocol), attempts in probes.items():
+        window = deque()
+        ports = Counter()
+        for timestamp, port in sorted(attempts):
+            window.append((timestamp, port))
+            ports[port] += 1
+            while timestamp - window[0][0] > PORT_SCAN_WINDOW:
+                _, expired = window.popleft()
+                ports[expired] -= 1
+                if not ports[expired]:
+                    del ports[expired]
+            if len(ports) == PORT_SCAN_THRESHOLD:
+                duration_seconds = (timestamp - window[0][0]).total_seconds()
+                findings.append(DetectionFinding(
+                    detection_type="Possible Port Scan",
+                    severity="High",
+                    source_ip=source,
+                    description="One source contacted many ports on the same destination in a short window.",
+                    evidence={
+                        "destination_ip": destination,
+                        "protocol": protocol,
+                        "unique_destination_ports": len(ports),
+                        "ports": ",".join(str(value) for value in sorted(ports)),
+                        "window_start_utc": window[0][0].isoformat(),
+                        "window_end_utc": timestamp.isoformat(),
+                        "observed_seconds": f"{duration_seconds:.3f}",
+                    },
+                ))
+                break
+    return findings
 
 
 # This function examines captured packet metadata and produces security findings.
 def analyze_network_packets(
     packets: list[PacketMetadata],
 ) -> list[DetectionFinding]:
-    findings: list[DetectionFinding] = []
-
-    # Store the unique destination ports contacted by each source address.
-    ports_by_source: dict[str, set[int]] = defaultdict(set)
+    findings = detect_port_scans(packets)
 
     # Count TCP SYN packets sent by each source address.
     syn_packets_by_source: Counter[str] = Counter()
@@ -50,10 +92,6 @@ def analyze_network_packets(
         # TCP packets can contribute to port-scan and SYN-flood detections.
         if packet.protocol == "TCP":
             if packet.destination_port is not None:
-                ports_by_source[source_ip].add(
-                    packet.destination_port
-                )
-
                 # Record access to services that require extra monitoring.
                 if packet.destination_port in SUSPICIOUS_SERVICE_PORTS:
                     suspicious_ports_by_source[source_ip].add(
@@ -65,29 +103,6 @@ def analyze_network_packets(
             # A SYN packet without ACK usually begins a new TCP connection.
             if "S" in tcp_flags and "A" not in tcp_flags:
                 syn_packets_by_source[source_ip] += 1
-
-    # Detect a source contacting many different destination ports.
-    for source_ip, destination_ports in ports_by_source.items():
-        if len(destination_ports) >= PORT_SCAN_THRESHOLD:
-            sorted_ports = sorted(destination_ports)
-
-            findings.append(
-                DetectionFinding(
-                    detection_type="Possible Port Scan",
-                    severity="High",
-                    source_ip=source_ip,
-                    description=(
-                        "One source contacted many different "
-                        "destination ports during the capture."
-                    ),
-                    evidence={
-                        "unique_destination_ports": len(sorted_ports),
-                        "ports": ",".join(
-                            str(port) for port in sorted_ports
-                        ),
-                    },
-                )
-            )
 
     # Detect a large number of TCP connection attempts from one source.
     for source_ip, syn_count in syn_packets_by_source.items():
