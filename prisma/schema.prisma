@@ -1,0 +1,89 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+model Alert {
+  id        Int      @id @default(autoincrement())
+  type      String
+  source    String
+  severity  String
+  status    String   @default("Open")
+  ip        String
+  message   String?
+  createdAt DateTime @default(now())
+
+  @@map("alerts")
+}
+
+model LoginEvent {
+  id        Int      @id @default(autoincrement())
+  email     String
+  ip        String
+  success   Boolean  @default(false)
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@map("login_events")
+}
+
+model FileScan {
+  id        Int      @id @default(autoincrement())
+  fileName  String
+  fileType  String?
+  fileSize  Int?
+  hash      String?
+  risk      String
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@map("file_scans")
+}
+
+model EmailScan {
+  id              Int      @id @default(autoincrement())
+  sender          String
+  subject         String
+  body            String
+  phishingScore   Int
+  risk            String
+  reason          String
+  createdAt       DateTime @default(now())
+
+  @@map("email_scans")
+}
+
+model PacketScan {
+  id                   Int      @id @default(autoincrement())
+  fileName             String
+  totalPackets         Int
+  uniqueSourceIps      Int
+  uniqueDestinationIps Int
+  topProtocol          String?
+  suspicious           Boolean  @default(false)
+  reason               String
+  createdAt            DateTime @default(now())
+
+  @@map("packet_scans")
+}
+
+model DbQueryLog {
+  id        Int      @id @default(autoincrement())
+  query     String
+  username  String?
+  risk      String
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@map("db_query_logs")
+}

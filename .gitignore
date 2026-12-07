@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/src/generated/prisma
+
+# Python sensor virtual environment and cache files
+sensor/.venv/
+sensor/**/__pycache__/
+sensor/**/*.pyc
