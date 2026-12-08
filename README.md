@@ -74,14 +74,21 @@ Use two Vercel Hobby projects from this repository and a Neon Free PostgreSQL da
    }
    ```
 
-3. Create the **sensor** Vercel project. Import this repository, use root directory `sensor`, and select **FastAPI**. Set the following variables for **Production**. Deploy and open the stable production domain with `/health` appended. It should return a healthy status in a private browsing window.
+3. Create the **sensor** Vercel project. Import this repository, use root directory `sensor`, and select **FastAPI**. Turn off **Include source files outside of the Root Directory** in the sensor's project settings, and leave its install and build command overrides off. Set the following variables for **Production**. Deploy and open the stable production domain with `/health` appended. It should return a healthy status in a private browsing window.
 
    | Variable | Value |
    | --- | --- |
    | `SENSOR_TOKEN` | A strong random secret |
    | `SENSOR_OFFLINE_ONLY` | `1` |
 
-4. Create the **dashboard** Vercel project from the same repository. Leave the root directory at the repository root, select **Next.js**, and use Node.js **24.x**. The root `vercel.json` supplies the install and build commands. Set these variables for **Production**:
+4. Create the **dashboard** Vercel project from the same repository. Leave the root directory at the repository root, select **Next.js**, and use Node.js **24.x**. In **Settings → Build and Deployment**, set the dashboard's command overrides:
+
+   | Setting | Command |
+   | --- | --- |
+   | Install Command | `npm ci --ignore-scripts --no-audit --no-fund` |
+   | Build Command | `npm run db:generate && npm run build` |
+
+   Set these variables for **Production**:
 
    | Variable | Value |
    | --- | --- |
