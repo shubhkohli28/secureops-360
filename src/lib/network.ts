@@ -1,7 +1,5 @@
 import type { Analysis } from "@/types/network";
 
-export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-
 class SensorError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);

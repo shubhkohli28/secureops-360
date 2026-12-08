@@ -1,0 +1,3 @@
+export const VERCEL_DEMO_MODE = process.env.NEXT_PUBLIC_VERCEL_DEMO === "1";
+export const MAX_UPLOAD_BYTES = VERCEL_DEMO_MODE ? 4_000_000 : 8 * 1024 * 1024;
+export const CAPTURE_UPLOAD_LIMIT = VERCEL_DEMO_MODE ? "4 MB" : "8 MiB";

@@ -1,4 +1,5 @@
 import { authorize } from "@/lib/access";
+import { VERCEL_DEMO_MODE } from "@/lib/capture-config";
 import { callSensor, captureData, networkError } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
 import type { LiveCapture } from "@/types/network";
@@ -9,6 +10,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   // Preserve the original interface-discovery endpoint for existing clients.
   if (params.get("view") !== "history") {
+    if (VERCEL_DEMO_MODE) return Response.json({ interfaces: [] });
     try {
       return Response.json({ interfaces: await callSensor<string[]>("/interfaces") });
     } catch (error) {
@@ -41,6 +43,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const denied = authorize(request);
   if (denied) return denied;
+  if (VERCEL_DEMO_MODE) {
+    return Response.json({ error: "Live capture is disabled in the hosted demo." }, { status: 403 });
+  }
   const body = await request.json().catch(() => null);
   if (typeof body?.interface !== "string" || body.interface.length < 1 || body.interface.length > 200 ||
       !Number.isInteger(body.duration) || body.duration < 1 || body.duration > 30) {

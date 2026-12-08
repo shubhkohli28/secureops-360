@@ -7,6 +7,7 @@ import type { Alert, LoginStats, PacketStats } from "@/types/security";
 import AlertSeverityChart from "@/components/AlertSeverityChart";
 import { AlertInvestigation } from "@/components/AlertInvestigation";
 import { CaptureHistory } from "@/components/CaptureHistory";
+import { CAPTURE_UPLOAD_LIMIT, MAX_UPLOAD_BYTES, VERCEL_DEMO_MODE } from "@/lib/capture-config";
 import { NetworkCapturePanel } from "@/components/NetworkCapturePanel";
 
 async function readDashboardData<T>(url: string): Promise<T> {
@@ -516,6 +517,10 @@ async function handleEmailAnalyze() {
 }
 async function handlePacketAnalyze() {
   if (!packetFile || packetBusy) return;
+  if (packetFile.size > MAX_UPLOAD_BYTES) {
+    setPacketMessage(`Capture files must be ${CAPTURE_UPLOAD_LIMIT} or smaller.`);
+    return;
+  }
   setPacketBusy(true);
   setPacketMessage("Analyzing capture…");
   try {
@@ -633,10 +638,12 @@ async function handleDbQueryAnalyze() {
 <div className="mt-8">
   <AlertSeverityChart key={chartVersion} />
 </div>
-        <NetworkCapturePanel onCapture={(capture) => {
-          if (capture.alerts.length) openInvestigation(capture.alerts[0].id);
-          void refreshDashboard();
-        }} />
+        {!VERCEL_DEMO_MODE && (
+          <NetworkCapturePanel onCapture={(capture) => {
+            if (capture.alerts.length) openInvestigation(capture.alerts[0].id);
+            void refreshDashboard();
+          }} />
+        )}
         <CaptureHistory revision={chartVersion} onInvestigate={openInvestigation} />
         {investigationId !== null && (
           <AlertInvestigation key={investigationId} alertId={investigationId}
@@ -1018,7 +1025,7 @@ async function handleDbQueryAnalyze() {
   </h2>
 
   <p className="mt-2 text-sm text-slate-600">
-    Upload a PCAP or PCAPNG capture up to 8 MiB to inspect network findings.
+    Upload a PCAP or PCAPNG capture up to {CAPTURE_UPLOAD_LIMIT} to inspect network findings.
   </p>
 
   <div className="mt-4 flex flex-col gap-3 md:flex-row">

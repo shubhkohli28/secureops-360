@@ -33,6 +33,10 @@ def authenticate(request: Request) -> None:
         raise HTTPException(status_code=401, detail="Sensor authentication required.")
 
 
+def offline_only() -> bool:
+    return os.getenv("SENSOR_OFFLINE_ONLY") == "1"
+
+
 def approved_interfaces() -> list[str]:
     from app.services.packet_capture import list_network_interfaces
 
@@ -51,6 +55,8 @@ def health_check():
 
 @app.get("/interfaces", response_model=list[str], dependencies=[Depends(authenticate)])
 def get_interfaces() -> list[str]:
+    if offline_only():
+        return []
     try:
         return approved_interfaces()
     except PermissionError as error:
@@ -70,6 +76,8 @@ def run_capture(request: CaptureRequest) -> CaptureResponse:
 
 @app.post("/capture", response_model=CaptureResponse, dependencies=[Depends(authenticate)])
 async def create_capture(request: CaptureRequest) -> CaptureResponse:
+    if offline_only():
+        raise HTTPException(status_code=403, detail="Live capture is disabled on this sensor.")
     try:
         if request.interface not in approved_interfaces():
             raise HTTPException(status_code=400, detail="The interface is not enabled for capture.")
@@ -90,10 +98,13 @@ async def upload_pcap(request: Request) -> PcapAnalysis:
     if not pcap_analysis.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Another capture upload is being analyzed.")
     try:
+        hosted = offline_only()
+        byte_limit = 4_000_000 if hosted else MAX_UPLOAD_BYTES
+        size_label = "4 MB" if hosted else "8 MiB"
         data = bytearray()
         async for chunk in request.stream():
-            if len(data) + len(chunk) > MAX_UPLOAD_BYTES:
-                raise HTTPException(status_code=413, detail="Capture files must be 8 MiB or smaller.")
+            if len(data) + len(chunk) > byte_limit:
+                raise HTTPException(status_code=413, detail=f"Capture files must be {size_label} or smaller.")
             data.extend(chunk)
         return await run_in_threadpool(analyze_pcap, bytes(data))
     except PcapLimitError as error:
