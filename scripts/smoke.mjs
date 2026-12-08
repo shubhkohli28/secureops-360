@@ -107,7 +107,22 @@ await read(await request("/api/packet-analyze?name=invalid.pcap", {
   body: "not a capture",
 }), 422);
 
-if (process.env.SMOKE_LIVE === "1") {
+if (process.env.NEXT_PUBLIC_VERCEL_DEMO === "1") {
+  const discovery = await read(await request("/api/network/captures"), 200);
+  assert.deepEqual(discovery.interfaces, []);
+  await read(await request("/api/network/captures", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ interface: "eth0", duration: 1 }),
+  }), 403);
+  const tooLarge = await read(await request("/api/packet-analyze?name=oversize.pcap", {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: Buffer.alloc(4_000_001),
+  }), 413);
+  assert.match(tooLarge.error, /4 MB/);
+  console.log("Hosted demo disables live capture and rejects uploads larger than 4 MB.");
+} else if (process.env.SMOKE_LIVE === "1") {
   const { interfaces } = await read(await request("/api/network/captures"), 200);
   assert(interfaces.length > 0, "At least one approved capture interface is required.");
   const result = await read(await request("/api/network/captures", {

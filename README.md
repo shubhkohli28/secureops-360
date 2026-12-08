@@ -54,6 +54,51 @@ node --env-file=.env scripts/smoke.mjs
 
 For local development without Docker, use Node 24, npm 11, Python 3.12, and PostgreSQL. Install with `npm ci --ignore-scripts --no-audit --no-fund`, set `DATABASE_URL`, then run `npm run db:generate` and `npm run db:deploy`. Install the Python dependencies with `python -m pip install -r sensor/requirements.txt`. Start the private sensor with `uvicorn --app-dir sensor app.main:app` and set `SENSOR_URL=http://127.0.0.1:8000` and the same `SENSOR_TOKEN` for Next.js. Start the web app with `npm run dev`. Run the detector suite with `PYTHONPATH=sensor python -m unittest discover -s sensor/tests -v`.
 
+## Hosted demo on Vercel and Neon
+
+Use two Vercel Hobby projects from this repository and a Neon Free PostgreSQL database. The hosted workflow uses PCAP uploads. Keep Docker Compose for live capture.
+
+1. In Neon, create a project. In **Connect**, switch connection pooling off and copy the direct PostgreSQL URI. Keep the SSL options.
+2. From the repo root on Windows with Node.js 24, apply the Prisma migrations in PowerShell:
+
+   ```powershell
+   npm.cmd ci --ignore-scripts --no-audit --no-fund
+   $neonUri = Read-Host "Paste the direct Neon URI" -AsSecureString
+   $env:DATABASE_URL = [System.Net.NetworkCredential]::new("", $neonUri).Password
+   try {
+     npm.cmd run db:deploy
+     if ($LASTEXITCODE -ne 0) { throw "Prisma migration failed." }
+   } finally {
+     Remove-Item Env:DATABASE_URL
+     Remove-Variable neonUri
+   }
+   ```
+
+3. Create the **sensor** Vercel project. Import this repository, use root directory `sensor`, and select **FastAPI**. Set the following variables for **Production**. Deploy and open the stable production domain with `/health` appended. It should return a healthy status in a private browsing window.
+
+   | Variable | Value |
+   | --- | --- |
+   | `SENSOR_TOKEN` | A strong random secret |
+   | `SENSOR_OFFLINE_ONLY` | `1` |
+
+4. Create the **dashboard** Vercel project from the same repository. Leave the root directory at the repository root, select **Next.js**, and use Node.js **24.x**. The root `vercel.json` supplies the install and build commands. Set these variables for **Production**:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | The Neon PostgreSQL URI |
+   | `SENSOR_URL` | The sensor's stable production HTTPS URL, without a path |
+   | `SENSOR_TOKEN` | The same secret used in the sensor project |
+   | `APP_USERNAME` | `analyst` |
+   | `APP_PASSWORD` | A different strong password for the dashboard |
+   | `APP_ORIGIN` | The dashboard's stable production HTTPS URL, without a trailing slash |
+   | `NEXT_PUBLIC_VERCEL_DEMO` | `1` |
+
+   Add or correct `APP_ORIGIN` once Vercel shows the stable dashboard URL, then redeploy. The sensor's production domain must be reachable by the dashboard service without an interactive Vercel login. SecureOps authenticates the sensor's PCAP endpoint with the server-side bearer token.
+
+5. Open the dashboard's `/api/healthz` and check for `{"status":"ok"}`. Sign in on the dashboard URL, upload the [synthetic sample](sample_port_scan.pcap), open a finding, save a verdict, and reopen it from **Capture History**.
+
+The hosted demo limits PCAP and PCAPNG uploads to 4 MB and disables live capture on both services. Upload and investigation requests are still authenticated. For PostgreSQL schema changes, run `npm run db:deploy` with the appropriate database connection before deploying the updated dashboard.
+
 ## Operational scope
 
 This is a single-analyst lab with shared dashboard credentials. It stores packet metadata and findings, including addresses and ports. Use approved traffic and set your own backup and data retention procedures before ingesting sensitive captures. The dashboard supports Ethernet, Linux cooked v1, and raw IP capture files up to 8 MiB and 5,000 packets. The live UI limits captures to 30 seconds and 500 packets. Rule matches are investigation leads, and the test results describe a small synthetic suite. The file tool flags extensions and does not inspect file contents.

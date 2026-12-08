@@ -31,6 +31,19 @@ def main():
         expect(page.get_by_role("heading", name="SecureOps 360")).to_be_visible()
 
         uploader = page.locator("input[type=file]")
+        live_capture = page.get_by_role("heading", name="Live network capture")
+        if os.getenv("NEXT_PUBLIC_VERCEL_DEMO") == "1":
+            expect(live_capture).to_have_count(0)
+            expect(page.get_by_text("Upload a PCAP or PCAPNG capture up to 4 MB", exact=False)).to_be_visible()
+            uploader.set_input_files({
+                "name": "browser-oversize.pcap",
+                "mimeType": "application/octet-stream",
+                "buffer": bytes(4_000_001),
+            })
+            page.get_by_role("button", name="Analyze Packet File").click()
+            expect(page.get_by_text("Capture files must be 4 MB or smaller.")).to_be_visible()
+        else:
+            expect(live_capture).to_be_visible()
         uploader.set_input_files({
             "name": "browser-benign.pcap",
             "mimeType": "application/octet-stream",

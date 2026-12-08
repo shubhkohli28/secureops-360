@@ -1,5 +1,6 @@
 import { authorize } from "@/lib/access";
-import { callSensor, captureData, MAX_UPLOAD_BYTES, networkError } from "@/lib/network";
+import { CAPTURE_UPLOAD_LIMIT, MAX_UPLOAD_BYTES } from "@/lib/capture-config";
+import { callSensor, captureData, networkError } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
 import type { PcapAnalysis } from "@/types/network";
 
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
       size += value.byteLength;
       if (size > MAX_UPLOAD_BYTES + (multipart ? 16_384 : 0)) {
         await reader.cancel();
-        return Response.json({ error: "Capture files must be 8 MiB or smaller." }, { status: 413 });
+        return Response.json({ error: `Capture files must be ${CAPTURE_UPLOAD_LIMIT} or smaller.` }, { status: 413 });
       }
       chunks.push(value);
     }
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
     const file = form?.get("file");
     if (!(file instanceof File)) return Response.json({ error: "Select a capture file." }, { status: 400 });
     fileName = file.name;
-    if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: "Capture files must be 8 MiB or smaller." }, { status: 413 });
+    if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: `Capture files must be ${CAPTURE_UPLOAD_LIMIT} or smaller.` }, { status: 413 });
     payload = new Uint8Array(await file.arrayBuffer());
   }
   if (fileName.length > 255 || !/\.(pcap|pcapng)$/i.test(fileName)) {
