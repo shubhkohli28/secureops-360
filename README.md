@@ -1,21 +1,34 @@
 # SecureOps 360
 
-SecureOps 360 is a small SOC investigation lab. A FastAPI sensor analyzes uploaded captures or observes an approved network interface. The Next.js dashboard stores findings and packet metadata in PostgreSQL, lets an analyst review the supporting timeline, and records a verdict with investigation notes.
+SecureOps 360 is a SOC investigation lab that turns packet captures into findings an analyst can review and close. A Python/FastAPI sensor analyzes packet metadata. A Next.js and TypeScript dashboard displays the evidence and stores captures, findings, and investigation notes in PostgreSQL through Prisma.
 
-## What the demo covers
+**[Live dashboard](https://secureops-360-dashboard.vercel.app)** (sign-in required) · **[Sample PCAP](sample_port_scan.pcap)** · **[Investigation write-up](docs/port-scan-investigation.md)**
 
-- Upload PCAP or PCAPNG, or start a time-limited live capture on an approved sensor interface.
-- Review rule-based findings for rapid port fan-out, high SYN counts, sensitive service access, and high packet counts.
-- Reopen live captures and uploads in **Capture History**, including those with zero findings.
-- Open a finding to inspect the source, rule evidence, and a timestamped host packet timeline. Save a status, verdict, and notes.
-- Explore the earlier login simulation and file, email, and SQL text triage tools from the same dashboard.
+## Walk through an investigation
+
+1. In **Packet Analyzer**, upload the synthetic sample above. The hosted demo processes **15 packets** and reports **Possible Port Scan** and **Suspicious Service Access**.
+2. Open **Possible Port Scan** and review the source and destination, the ports that triggered the rule, and the timestamped packet timeline.
+3. Mark the finding **Resolved**, select **True positive** for this synthetic sample, and save a note. Reload and reopen the capture from **Capture History** to check that the findings and verdict persisted.
+
+The [investigation write-up](docs/port-scan-investigation.md) explains the detection logic, documents the evidence, and compares rule behavior on a separate labeled synthetic suite.
+
+| Deployment | Supported capture workflow |
+| --- | --- |
+| Vercel dashboard and sensor with Neon PostgreSQL | Upload PCAP or PCAPNG files up to 4 MB |
+| Docker Compose on Linux | Upload capture files and run bounded live captures on an approved interface |
+
+## How it works
+
+- The dashboard sends the capture to the FastAPI sensor using a server-side bearer token. The sensor returns packet metadata and rule findings.
+- The API persists capture records and findings, including captures with zero findings. Analysts can review evidence and save a status, verdict, and notes.
+- The dashboard also includes login-event simulation and lightweight file, email, and SQL text triage.
 
 ```mermaid
 flowchart LR
-  Browser["Analyst dashboard"] --> API["Next.js API"]
-  API --> Sensor["FastAPI sensor"]
-  Interface["Authorized interface"] --> Sensor
-  API --> DB["PostgreSQL"]
+  Analyst["Analyst"] --> Dashboard["Next.js dashboard and API"]
+  Dashboard --> Sensor["FastAPI sensor"]
+  Dashboard --> Database["PostgreSQL"]
+  Interface["Approved Linux interface"] --> Sensor
 ```
 
 ## Run on a Linux VM or workstation
@@ -37,14 +50,9 @@ Open `http://localhost:3000` and sign in with `APP_USERNAME` and `APP_PASSWORD`.
 
 The default sensor is allowlisted to `eth0` inside its own container. It observes traffic visible to that interface. To cover a separate monitored network, run the sensor on an authorized Linux interface with the necessary packet-capture permissions. Keep the sensor private and keep the interface allowlist restricted. Docker Compose does not attach the sensor to host networking.
 
-## Demo and verification
+## Verify the local stack
 
-1. Under **Packet Analyzer**, upload [sample_port_scan.pcap](sample_port_scan.pcap), a synthetic fixture. The demo opens a generated alert automatically.
-2. Review the source IP, destination, observed ports, and timestamps. Mark the matching port-scan alert **Resolved**, choose **True positive**, and add a note explaining the fixture. Reload and open the alert again to see the stored verdict.
-3. Open **Capture History** to view a saved capture and its findings or confirm that no findings were recorded.
-4. Under **Live network capture**, load the sensor interfaces and start a short capture. A quiet interface can legitimately save a capture with zero findings.
-
-See the [investigation write-up](docs/port-scan-investigation.md) for the detector comparison and the evidence from the fixture.
+For a live test, load the interfaces under **Live network capture** and start a short capture on an approved interface. A quiet interface can legitimately produce zero findings.
 
 Run the smoke test against the running stack using the same local credentials. It uploads the synthetic fixture and writes a test investigation to the database. Set `SMOKE_LIVE=1` to also verify that an approved interface supports a bounded capture.
 
@@ -92,8 +100,8 @@ Use two Vercel Hobby projects from this repository and a Neon Free PostgreSQL da
 
    | Variable | Value |
    | --- | --- |
-   | `DATABASE_URL` | The Neon PostgreSQL URI |
-   | `SENSOR_URL` | The sensor's stable production HTTPS URL, without a path |
+   | `DATABASE_URL` | The pooled Neon PostgreSQL URI, with the SSL options from Neon |
+   | `SENSOR_URL` | The sensor's stable production URL, including `https://`, on one line with no path |
    | `SENSOR_TOKEN` | The same secret used in the sensor project |
    | `APP_USERNAME` | `analyst` |
    | `APP_PASSWORD` | A different strong password for the dashboard |
@@ -108,4 +116,4 @@ The hosted demo limits PCAP and PCAPNG uploads to 4 MB and disables live capture
 
 ## Operational scope
 
-This is a single-analyst lab with shared dashboard credentials. It stores packet metadata and findings, including addresses and ports. Use approved traffic and set your own backup and data retention procedures before ingesting sensitive captures. The dashboard supports Ethernet, Linux cooked v1, and raw IP capture files up to 8 MiB and 5,000 packets. The live UI limits captures to 30 seconds and 500 packets. Rule matches are investigation leads, and the test results describe a small synthetic suite. The file tool flags extensions and does not inspect file contents.
+This is a single-analyst lab with shared dashboard credentials. It stores packet metadata and findings, including addresses and ports. Use approved traffic and set your own backup and data retention procedures before ingesting sensitive captures. The parser supports Ethernet, Linux cooked v1, and raw IP captures, with a 5,000-packet limit and an upload limit of 8 MiB in the local stack. The live UI limits captures to 30 seconds and 500 packets. Rule matches are investigation leads, and the test results describe a small synthetic suite. The file tool flags extensions and does not inspect file contents.
