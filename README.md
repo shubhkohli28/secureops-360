@@ -81,14 +81,14 @@ Use two Vercel Hobby projects from this repository and a Neon Free PostgreSQL da
    | `SENSOR_TOKEN` | A strong random secret |
    | `SENSOR_OFFLINE_ONLY` | `1` |
 
-4. Create the **dashboard** Vercel project from the same repository. Leave the root directory at the repository root, select **Next.js**, and use Node.js **24.x**. In **Settings → Build and Deployment**, set the dashboard's command overrides:
+4. Create the **dashboard** Vercel project from the same repository. Leave the root directory at the repository root, select **Next.js**, and use Node.js **24.x**. In **Settings → Build and Deployment**, leave the **Build Command** override off and set the **Install Command** override as shown below.
 
    | Setting | Command |
    | --- | --- |
    | Install Command | `npm ci --ignore-scripts --no-audit --no-fund` |
-   | Build Command | `npm run db:generate && npm run build` |
+   | Build Command | Default (`npm run build`) |
 
-   Set these variables for **Production**:
+   The default build generates Prisma Client before compiling Next.js. Set these variables for **Production**:
 
    | Variable | Value |
    | --- | --- |
