@@ -33,6 +33,9 @@
     "typescript": "^5"
   },
   "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    },
     "deepmerge-ts": "^8.0.2",
     "mysql2": "^3.24.5"
   },

@@ -42,10 +42,16 @@ next-env.d.ts
 
 /src/generated/prisma
 
-# Python sensor virtual environment and cache files
-sensor/.venv/
-sensor/**/__pycache__/
-sensor/**/*.pyc
+# Local editor settings and duplicate agent skill installs
+/.vscode/settings.json
+/.claude/skills/
+/.windsurf/skills/
+
+# Python virtual environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 !/.env.example
 /tmp/

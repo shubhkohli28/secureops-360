@@ -9,7 +9,8 @@
 node_modules
 python-deps
 src/generated
-sensor/.venv
+**/.venv
 **/__pycache__
+**/.pytest_cache
 *.tsbuildinfo
 tmp
