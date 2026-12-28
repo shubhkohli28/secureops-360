@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react"
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -611,6 +612,10 @@ async function handleDbQueryAnalyze() {
           A full-stack SIEM dashboard for monitoring web application security,
           login attacks, database activity, files, emails, and network events.
         </p>
+        <div className="mt-4 flex flex-wrap gap-4 font-semibold text-teal-800">
+          <Link href="/investigations">Network investigations →</Link>
+          <Link href="/demo">Read-only demo →</Link>
+        </div>
      <button
   onClick={refreshDashboard}
   disabled={isRefreshing}

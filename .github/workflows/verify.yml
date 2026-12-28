@@ -23,6 +23,8 @@ jobs:
           python-version: '3.12'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run lint
+      - run: node --test tests/incidents.test.mjs
+      - run: node scripts/evaluate-incidents.mjs
       - run: npm run build
       - run: python -m pip install -r sensor/requirements.txt
       - run: PYTHONPATH=sensor python -m unittest discover -s sensor/tests -v

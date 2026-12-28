@@ -1,10 +1,20 @@
 # SecureOps 360
 
-SecureOps 360 is a SOC investigation lab that turns packet captures into findings an analyst can review and close. A Python/FastAPI sensor analyzes packet metadata. A Next.js and TypeScript dashboard displays the evidence and stores captures, findings, and investigation notes in PostgreSQL through Prisma.
+SecureOps 360 is a SOC investigation lab that turns packet captures, Suricata alerts and Zeek logs into findings an analyst can review and close. A Python/FastAPI sensor analyzes packet metadata. A Next.js and TypeScript dashboard displays the evidence and stores captures, findings, and investigation notes in PostgreSQL through Prisma.
 
 **[Live dashboard](https://secureops-360-dashboard.vercel.app)** (sign-in required) · **[Sample PCAP](sample_port_scan.pcap)** · **[Investigation write-up](docs/port-scan-investigation.md)**
 
-## Walk through an investigation
+## Explore the incident desk
+
+[Read the investigation and evaluation](docs/incident-desk.md) · [Suricata sample](fixtures/eve.jsonl) · [Zeek sample](fixtures/zeek.jsonl)
+
+After starting the stack, open [the read-only demo](http://localhost:3000/demo) to explore three synthetic cases without signing in. Follow five periodic POSTs, inspect the corroborating alert and decide what endpoint evidence to request. The demo uses static fixtures and never queries the private case database.
+
+[![Incident desk showing correlated Suricata and Zeek evidence](docs/incident-desk.png)](docs/incident-desk.md)
+
+Sign in at [Network investigations](http://localhost:3000/investigations) to import both samples together, assign cases, record decisions and export evidence. Run `node scripts/evaluate-incidents.mjs` to reproduce the two rules’ results on 16 synthetic scenarios, including misses and false positives.
+
+## Walk through a packet investigation
 
 1. In **Packet Analyzer**, upload the synthetic sample above. The hosted demo processes **15 packets** and reports **Possible Port Scan** and **Suspicious Service Access**.
 2. Open **Possible Port Scan** and review the source and destination, the ports that triggered the rule, and the timestamped packet timeline.

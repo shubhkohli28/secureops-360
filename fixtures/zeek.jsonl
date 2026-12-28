@@ -1,0 +1,17 @@
+{"ts":1780308000,"uid":"Z18x0","proto":"tcp","id.orig_h":"192.0.2.18","id.resp_h":"198.51.100.24","id.orig_p":50000,"id.resp_p":443,"method":"POST","_path":"http"}
+{"ts":1780308060,"uid":"Z18x60","proto":"tcp","id.orig_h":"192.0.2.18","id.resp_h":"198.51.100.24","id.orig_p":50060,"id.resp_p":443,"method":"POST","_path":"http"}
+{"ts":1780308119,"uid":"Z18x119","proto":"tcp","id.orig_h":"192.0.2.18","id.resp_h":"198.51.100.24","id.orig_p":50119,"id.resp_p":443,"method":"POST","_path":"http"}
+{"ts":1780308180,"uid":"Z18x180","proto":"tcp","id.orig_h":"192.0.2.18","id.resp_h":"198.51.100.24","id.orig_p":50180,"id.resp_p":443,"method":"POST","_path":"http"}
+{"ts":1780308240,"uid":"Z18x240","proto":"tcp","id.orig_h":"192.0.2.18","id.resp_h":"198.51.100.24","id.orig_p":50240,"id.resp_p":443,"method":"POST","_path":"http"}
+{"ts":1780308720,"uid":"Z42x720","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50720,"id.resp_p":8000,"_path":"conn","conn_state":"S0"}
+{"ts":1780308721,"uid":"Z42x721","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50721,"id.resp_p":8001,"_path":"conn","conn_state":"S0"}
+{"ts":1780308722,"uid":"Z42x722","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50722,"id.resp_p":8002,"_path":"conn","conn_state":"S0"}
+{"ts":1780308723,"uid":"Z42x723","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50723,"id.resp_p":8003,"_path":"conn","conn_state":"S0"}
+{"ts":1780308724,"uid":"Z42x724","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50724,"id.resp_p":8004,"_path":"conn","conn_state":"S0"}
+{"ts":1780308725,"uid":"Z42x725","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50725,"id.resp_p":8005,"_path":"conn","conn_state":"S0"}
+{"ts":1780308726,"uid":"Z42x726","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50726,"id.resp_p":8006,"_path":"conn","conn_state":"S0"}
+{"ts":1780308727,"uid":"Z42x727","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50727,"id.resp_p":8007,"_path":"conn","conn_state":"S0"}
+{"ts":1780308728,"uid":"Z42x728","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50728,"id.resp_p":8008,"_path":"conn","conn_state":"S0"}
+{"ts":1780308729,"uid":"Z42x729","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50729,"id.resp_p":8009,"_path":"conn","conn_state":"S0"}
+{"ts":1780308730,"uid":"Z42x730","proto":"tcp","id.orig_h":"192.0.2.42","id.resp_h":"203.0.113.8","id.orig_p":50730,"id.resp_p":8010,"_path":"conn","conn_state":"S0"}
+{"ts":1780309500,"uid":"Z59x1500","proto":"tcp","id.orig_h":"192.0.2.59","id.resp_h":"203.0.113.21","id.orig_p":51500,"id.resp_p":3389,"_path":"conn","conn_state":"SF"}

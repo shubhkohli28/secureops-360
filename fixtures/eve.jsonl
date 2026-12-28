@@ -1,0 +1,3 @@
+{"timestamp":"2026-06-01T10:02:01+00:00","event_type":"alert","src_ip":"192.0.2.18","dest_ip":"198.51.100.24","dest_port":443,"proto":"TCP","alert":{"signature":"Unexpected plaintext HTTP on a TLS port","severity":2,"signature_id":900018}}
+{"timestamp":"2026-06-01T10:25:01+00:00","event_type":"alert","src_ip":"192.0.2.59","dest_ip":"203.0.113.21","dest_port":3389,"proto":"TCP","alert":{"signature":"Remote desktop connection outside the support window","severity":2,"signature_id":900059}}
+{"timestamp":"2026-06-01T10:02:01+00:00","event_type":"alert","src_ip":"192.0.2.18","dest_ip":"198.51.100.24","dest_port":443,"proto":"TCP","alert":{"signature":"Unexpected plaintext HTTP on a TLS port","severity":2,"signature_id":900018}}
