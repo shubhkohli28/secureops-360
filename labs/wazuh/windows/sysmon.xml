@@ -1,0 +1,14 @@
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <EventFiltering>
+    <ProcessCreate onmatch="include">
+      <Image condition="begin with">C:\SecureOpsLab\Tools\</Image>
+    </ProcessCreate>
+    <NetworkConnect onmatch="include">
+      <Image condition="begin with">C:\SecureOpsLab\Tools\</Image>
+    </NetworkConnect>
+    <FileCreate onmatch="include">
+      <TargetFilename condition="begin with">C:\SecureOpsLab\Watch\</TargetFilename>
+    </FileCreate>
+  </EventFiltering>
+</Sysmon>

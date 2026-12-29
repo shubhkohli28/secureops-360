@@ -18,3 +18,10 @@ jobs:
           name: synthetic-wazuh-evidence
           path: labs/wazuh/results/
           retention-days: 14
+  windows-profile:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./labs/wazuh/windows/Test-Agent.ps1
