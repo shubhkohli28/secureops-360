@@ -25,7 +25,7 @@ for i in {1..30}; do
   sleep 1
 done
 for i in {1..45}; do
-  if grep -q 'end-of-batch' logs/alerts/alerts.json 2>/dev/null; then
+  if grep -q 'end-of-batch' logs/alerts/alerts.json 2>/dev/null && [[ $(grep -c secureops-windows-v1 logs/alerts/alerts.json) -ge 11 ]]; then
     sleep 2
     grep 'secureops-windows-v1' logs/alerts/alerts.json
     exit 0

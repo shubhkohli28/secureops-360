@@ -4,6 +4,8 @@ SecureOps 360 is a SOC investigation lab that turns packet captures, Suricata al
 
 **[Live dashboard](https://secureops-360-dashboard.vercel.app)** (sign-in required) · **[Sample PCAP](sample_port_scan.pcap)** · **[Investigation write-up](docs/port-scan-investigation.md)**
 
+**[Wazuh SOC lab](labs/wazuh/README.md)** · Replay 12 synthetic Windows audit scenarios through a disposable Wazuh manager and inspect a correlated privilege-change case.
+
 ## Explore the incident desk
 
 [Read the investigation and evaluation](docs/incident-desk.md) · [Suricata sample](fixtures/eve.jsonl) · [Zeek sample](fixtures/zeek.jsonl)
