@@ -1,0 +1,13 @@
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"1","observed_at":"2026-06-01T10:00:00Z","endpoint":"WS-14","actor":"tech1","event_code":"4720","member_sid":"S-1-5-21-123-456-789-1001"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"2","observed_at":"2026-06-01T10:01:00Z","endpoint":"WS-14","actor":"tech1","event_code":"4732","member_sid":"S-1-5-21-123-456-789-1001","group_sid":"S-1-5-32-544"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"3","observed_at":"2026-06-01T10:02:00Z","endpoint":"WS-14","actor":"tech1","event_code":"1102"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"4","observed_at":"2026-06-01T10:03:00Z","endpoint":"WS-33","actor":"hr-sync","event_code":"4720","member_sid":"S-1-5-21-123-456-789-1002"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"5","observed_at":"2026-06-01T10:04:00Z","endpoint":"WS-33","actor":"hr-sync","event_code":"4732","member_sid":"S-1-5-21-123-456-789-1002","group_sid":"S-1-5-32-545"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"6","observed_at":"2026-06-01T10:05:00Z","endpoint":"WS-22","actor":"support","event_code":"4732","member_sid":"S-1-5-21-123-456-789-1003","group_sid":"S-1-5-32-544"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"7","observed_at":"2026-06-01T10:06:00Z","endpoint":"WS-45","actor":"maintenance","event_code":"1102"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"8","observed_at":"2026-06-01T10:07:00Z","endpoint":"WS-18","actor":"support","event_code":"4732","member_sid":"S-1-5-21-123-456-789-1004"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"9","observed_at":"2026-06-01T10:08:00Z","endpoint":"WS-18","actor":"support","event_code":"47320","member_sid":"S-1-5-21-123-456-789-1004","group_sid":"S-1-5-32-544"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"10","observed_at":"2026-06-01T10:09:00Z","endpoint":"WS-18","actor":"qa","event_code":"4624"}
+{"lab_source":"secureops-windows-v1","channel":"Application","record_id":"11","observed_at":"2026-06-01T10:10:00Z","endpoint":"WS-18","actor":"qa","event_code":"1102"}
+{"lab_source":"external","channel":"Security","record_id":"12","observed_at":"2026-06-01T10:11:00Z","endpoint":"WS-18","actor":"qa","event_code":"4720"}
+{"lab_source":"secureops-windows-v1","channel":"Security","record_id":"end-of-batch","observed_at":"2026-06-01T10:12:00Z","endpoint":"lab","actor":"fixture","event_code":"0"}

@@ -1,0 +1,20 @@
+name: Wazuh manager replay
+on:
+  push:
+    paths: ['labs/wazuh/**', '.github/workflows/wazuh.yml']
+  pull_request:
+    paths: ['labs/wazuh/**', '.github/workflows/wazuh.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash labs/wazuh/replay.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-wazuh-evidence
+          path: labs/wazuh/results/
+          retention-days: 14
