@@ -38,4 +38,11 @@ jobs:
         with:
           name: synthetic-wazuh-evidence
           path: labs/wazuh/results
+      - run: python3 -m pip install playwright==1.62.0
       - run: bash labs/wazuh/dashboards/check-stack.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wazuh-dashboard-previews
+          path: labs/wazuh/results/dashboards/
+          if-no-files-found: error
+          retention-days: 14

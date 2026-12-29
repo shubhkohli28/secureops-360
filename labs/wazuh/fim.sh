@@ -18,6 +18,7 @@ cat >>etc/ossec.conf <<'XML'
   </syscheck>
 </ossec_config>
 XML
+sed -E 's/,(110121|110123|110125)<\/if_sid>/<\/if_sid>/' /lab/windows/sysmon-rules.xml >etc/rules/secureops_endpoint.xml
 bin/wazuh-analysisd -t >&2
 bin/wazuh-db >&2
 bin/wazuh-analysisd >&2

@@ -54,3 +54,4 @@ python3 "$lab/dashboards/check-queries.py" --queries | while IFS=$'\t' read -r e
   echo "$label expected $expected got $n"
   [[ "$n" == "$expected" ]]
 done
+LAB_AUTH="$auth" python3 "$lab/dashboards/render.py"
