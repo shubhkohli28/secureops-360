@@ -14,3 +14,4 @@ docker run --rm --ulimit nofile=655360:655360 --network none --hostname soc-mana
   --mount "type=bind,src=$PWD,dst=/lab,readonly" \
   wazuh/wazuh-manager:4.14.12 /lab/fim.sh >results/fim.jsonl
 python3 verify_fim.py
+python3 endpoint.py results/sysmon.jsonl --verify-replay >results/process-case.json

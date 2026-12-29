@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - shell: pwsh
         run: ./labs/wazuh/windows/Test-Agent.ps1
+      - shell: pwsh
+        run: ./labs/wazuh/windows/Test-Service.ps1
   dashboards:
     needs: replay
     if: github.event_name == 'pull_request'
