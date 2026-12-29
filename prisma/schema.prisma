@@ -109,3 +109,28 @@ model NetworkCapture {
 
   @@map("network_captures")
 }
+
+model Incident {
+  id        String   @id
+  createdAt DateTime @default(now())
+  evidence  Json
+  version   Int      @default(0)
+  reviews   IncidentReview[]
+
+  @@index([createdAt])
+  @@map("incidents")
+}
+
+model IncidentReview {
+  id         Int      @id @default(autoincrement())
+  incidentId String
+  incident   Incident @relation(fields: [incidentId], references: [id])
+  createdAt  DateTime @default(now())
+  analyst    String
+  owner      String
+  verdict    String
+  notes      String
+
+  @@index([incidentId, id])
+  @@map("incident_reviews")
+}

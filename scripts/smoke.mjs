@@ -139,3 +139,39 @@ if (process.env.NEXT_PUBLIC_VERCEL_DEMO === "1") {
 }
 
 console.log("Smoke test passed: authorization, input validation, capture history, evidence, and persisted analyst verdict.");
+
+for (const path of ["/investigations", "/api/incidents"]) {
+  assert.equal((await fetch(new URL(path, url))).status, 401);
+}
+assert.equal((await fetch(new URL("/demo",url),{method:"POST"})).status,401);
+const endpoint = "/api/incidents";
+const headers = {Origin:url};
+const logs = (await Promise.all(["eve","zeek"].map(name=>readFile("fixtures/"+name+".jsonl","utf8")))).join("\n");
+for(const method of ["POST","PATCH"]) {
+  assert.equal((await request(endpoint,{method})).status,403);
+  assert.equal((await request(endpoint,{method,headers:{Origin:"https://unrelated.example"}})).status,403);
+}
+const post = body => request(endpoint,{method:"POST",headers,body});
+await read(await post(logs+"\n{"),400);
+await read(await post("x".repeat(1000001)),400);
+const imported = await read(await post(logs),200);
+assert.equal(imported.created+imported.existing,3);
+assert.equal(imported.duplicates,1);
+assert.equal(imported.unique,19);
+assert.equal((await read(await post(logs),200)).created,0);
+const items = async()=> (await read(await request(endpoint),200)).cases;
+const incident = (await items()).find(c=>c.evidence.priority==="High");
+const patch = notes=>request(endpoint,{method:"PATCH",headers,body:JSON.stringify({
+  id:incident.id,version:incident.version,owner:"Analyst",notes,verdict:"Investigating",
+})});
+await read(await patch(" "),400);
+const writes=await Promise.all([patch("private-review-A"),patch("private-review-B")]);
+assert.deepEqual(writes.map(w=>w.status).sort(),[200,409]);
+const afterReview=(await items()).find(c=>c.id===incident.id);
+assert.equal(afterReview.version,incident.version+1);
+assert.equal(afterReview.reviews[0].analyst,username);
+assert.match(afterReview.reviews[0].notes,/private-review-/);
+const demo=await fetch(new URL("/demo",url));
+assert.equal(demo.status,200);
+assert.doesNotMatch(await demo.text(),/private-review-/);
+console.log("Incident imports, origin checks, concurrent reviews and demo isolation passed.");
