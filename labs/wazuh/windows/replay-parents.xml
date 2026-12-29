@@ -1,0 +1,23 @@
+<group name="secureops_fixture,">
+  <rule id="110120" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="lab_source" type="pcre2">^secureops-sysmon-v1$</field>
+    <field name="win.system.channel" type="pcre2">^Microsoft-Windows-Sysmon/Operational$</field>
+    <description>Lab Sysmon control</description>
+  </rule>
+  <rule id="110121" level="3">
+    <if_sid>110120</if_sid>
+    <field name="win.system.eventID" type="pcre2">^1$</field>
+    <description>Lab process control</description>
+  </rule>
+  <rule id="110123" level="3">
+    <if_sid>110120</if_sid>
+    <field name="win.system.eventID" type="pcre2">^3$</field>
+    <description>Lab network control</description>
+  </rule>
+  <rule id="110125" level="3">
+    <if_sid>110120</if_sid>
+    <field name="win.system.eventID" type="pcre2">^11$</field>
+    <description>Lab file control</description>
+  </rule>
+</group>

@@ -1,0 +1,48 @@
+name: Wazuh manager replay
+on:
+  push:
+    paths: ['labs/wazuh/**', '.github/workflows/wazuh.yml']
+  pull_request:
+    paths: ['labs/wazuh/**', '.github/workflows/wazuh.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash labs/wazuh/replay.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-wazuh-evidence
+          path: labs/wazuh/results/
+          retention-days: 14
+  windows-profile:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./labs/wazuh/windows/Test-Agent.ps1
+      - shell: pwsh
+        run: ./labs/wazuh/windows/Test-Service.ps1
+  dashboards:
+    needs: replay
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-wazuh-evidence
+          path: labs/wazuh/results
+      - run: python3 -m pip install playwright==1.62.0
+      - run: bash labs/wazuh/dashboards/check-stack.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wazuh-dashboard-previews
+          path: labs/wazuh/results/dashboards/
+          if-no-files-found: error
+          retention-days: 14
