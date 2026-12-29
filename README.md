@@ -122,7 +122,7 @@ Use two Vercel Hobby projects from this repository and a Neon Free PostgreSQL da
 
 5. Open the dashboard's `/api/healthz` and check for `{"status":"ok"}`. Sign in on the dashboard URL, upload the [synthetic sample](sample_port_scan.pcap), open a finding, save a verdict, and reopen it from **Capture History**.
 
-The hosted demo limits PCAP and PCAPNG uploads to 4 MB and disables live capture on both services. Upload and investigation requests are still authenticated. For PostgreSQL schema changes, run `npm run db:deploy` with the appropriate database connection before deploying the updated dashboard.
+The hosted demo limits PCAP and PCAPNG uploads to 4 MB and disables live capture on both services. Upload and investigation requests are still authenticated. The root vercel.json runs pending Prisma migrations after a successful production build, before release. Keep Vercel system variables enabled. Preview builds skip migrations. The migration process uses the direct Neon hostname while the running app keeps its pooled connection. Review pending SQL for compatibility with the previous release before merging.
 
 ## Operational scope
 
